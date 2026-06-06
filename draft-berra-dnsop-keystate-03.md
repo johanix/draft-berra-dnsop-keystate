@@ -1,6 +1,6 @@
 ---
-title: "Signalling Key State Via DNS EDNS(0) OPT"
-abbrev: "KeyState Signalling Via EDNS(0)"
+title: "Signaling Key State Via a DNS EDNS(0) Option"
+abbrev: "KeyState Signaling Via EDNS(0)"
 docname: draft-berra-dnsop-keystate-03
 date: {DATE}
 category: std
@@ -39,20 +39,19 @@ informative:
 
 --- abstract
 
-This document introduces the KeyState EDNS(0) option code, to enable
-the exchange of SIG(0) key state information between DNS entities via
-the DNS protocol. The KeyState option allows DNS clients and servers to
-include key state data in both queries and responses, facilitating mutual
-awareness of SIG(0) key status between child and parent zones.
-This mechanism addresses the challenges of maintaining synchronization
-of SIG(0) keys used for securing DNS UPDATE messages, thereby enhancing
-the efficiency and reliability of DNS operations that require coordinated
-key management.
-
-This document proposes such a mechanism.
+This document introduces the KeyState EDNS(0) option, to enable
+a child operator to query a parent UPDATE Receiver about the
+state of a SIG(0) key used to secure cross-zone-cut DNS UPDATE
+messages. The KeyState option allows the child to include a key
+state inquiry in its DNS query, and the parent to include the
+corresponding key state in its response. This addresses the
+challenge of maintaining synchronization of SIG(0) keys
+between the child and the parent UPDATE Receiver: the child can
+become aware of any issue with its SIG(0) key in advance, before
+attempting the next operational DNS UPDATE.
 
 TO BE REMOVED: This document is being collaborated on in Github at:
-[https://github.com/johanix/draft-berra-dnsop-opt-transaction-state](https://github.com/johanix/draft-berra-dnsop-transaction-state-00).
+[https://github.com/johanix/draft-berra-dnsop-opt-keystate](https://github.com/johanix/draft-berra-dnsop-opt-keystate).
 The most recent working version of the document, open issues, etc, should all be
 available there.  The authors (gratefully) accept pull requests.
 
@@ -91,10 +90,11 @@ key synchronization issues before they cause operational failures.
 
 ## Trusting SIG(0) Signed DNS Messages Between Child and Parent 
  
-Using the proposed OPT KeyState the child gains the ability to 
-inform the parent about its own state and in return become aware of 
-the parent's state independently of a new DNS UPDATE (i.e. the OPT 
-exchange may be sent via a normal DNS QUERY + response). 
+Using the proposed KeyState option the child gains the ability to
+inquire about the state of its SIG(0) key at the parent UPDATE
+Receiver, and the parent gains the ability to respond with the
+current state, independently of a new DNS UPDATE (i.e. the
+exchange may be sent via a normal DNS QUERY + response).
 
 It should be pointed out that for the child to be able to trust the
 response from the parent, the response must be signed using a key that
@@ -242,9 +242,9 @@ can be registered in the "KeyState Codes" registry
 option is used to serve as an index into the "KeyState Option
 Codes" registry with the initial values defined below.
 
-For KeyState signalling to be used the child includes a KeyState OPT
-   in its query to indicate the ability to interpret a KeyState OPT in
-   the response.
+For KeyState signaling to be used the child includes a KeyState
+option in its query to indicate the ability to interpret a
+KeyState option in the response.
 
 ## KeyStates Set By The Sender (the Child)
 
@@ -281,7 +281,7 @@ For KeyState signalling to be used the child includes a KeyState OPT
 To ensure that automatic delegation is correctly prepared and
 bootstrapped, the child (or an agent for the child) sends a DNS QUERY
 to the parent UPDATE Receiver with QNAME="child.parent." and
-QTYPE=ANY containing a KeyState OPT with KeyState-Code=2 and the KeyId of
+QTYPE=ANY containing a KeyState option with KeyState-Code=2 and the KeyId of
 the SIG(0) key to inquire state for in the KEY-ID field.
 
 The response should be signed by the SIG(0) key for the UPDATE
