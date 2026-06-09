@@ -395,6 +395,36 @@ in favor of the bootstrap-initiation mechanism specified in
 
 # Change History (to be removed before publication)
 
+* draft-berra-dnsop-keystate-03
+
+> Aligned the draft with {{?I-D.ietf-dnsop-delegation-mgmt-via-ddns}}:
+> mapped each KeyState code to the corresponding named bootstrap state
+> in that document, and added cross-references to the specific
+> sections where the KeyState mechanism is used (state inquiry,
+> re-bootstrapping, mutual authentication).
+
+> Removed sender codes 0 and 1 ("Automatic bootstrap requested" and
+> "Manual bootstrap requested"). Bootstrap initiation and
+> bootstrap-method discovery are handled by other mechanisms (the
+> self-signed DNS UPDATE and the SVCB "bootstrap" SvcParamKey in
+> {{?I-D.ietf-dnsop-delegation-mgmt-via-ddns}}); KeyState is now used
+> purely for key-state inquiry and reporting.
+
+> Specified the contents of the KEY-DATA field per KeyState code, and
+> documented code 3 as a reserved buffer between the sender and
+> receiver code ranges.
+
+> Reworded the abstract (removed the "mutual awareness" overreach; the
+> mechanism is child-inquires / parent-responds) and the §Use of the
+> KeyState Option text (removed the contradictory "may be included" /
+> "MUST be present" wording). Added a cross-reference from Security
+> Considerations to the receiver-key bootstrap mechanism in
+> {{?I-D.ietf-dnsop-delegation-mgmt-via-ddns}}.
+
+> Editorial: fixed the GitHub URL in the abstract; settled on US
+> "signaling" spelling; cleaned up the IANA registry table and
+> unified the KeyState mnemonics (added a "Set by" column).
+
 * draft-berra-dnsop-opt-keystate-02
 
 > Removed policy inquiry KeyState code 3 (INQUIRY_POLICY) and policy
