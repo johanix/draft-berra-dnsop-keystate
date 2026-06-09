@@ -213,10 +213,12 @@ EXTRA-TEXT:
 
 # Use of the KeyState Option
 
-The KeyState option may be included in outgoing message of type QUERY
-or UPDATE from the child to the UPDATE Receiver. The KeyState option
-MUST be present in such messages if the child supports the KeyState
-option.
+A child that wishes to receive KeyState information about its own
+SIG(0) key MUST include a KeyState option in its query or UPDATE
+message to the UPDATE Receiver. Including the option signals the
+child's capability and intent to receive a KeyState response; a child
+that does not need key-state information for a given message need not
+include it.
 
 The UPDATE Receiver MUST only include a KeyState option when
 responding to a DNS message that contained a KeyState option. I.e. the
@@ -248,45 +250,72 @@ KeyState option in the response.
 
 ## KeyStates Set By The Sender (the Child)
 
-0: Automatic bootstrap requested. This assumes that the child SIG(0)
-   public key is already published as a KEY record at the child
-   apex.
+2: Key inquiry. Child requests information about the current
+   KeyState for the specified key.
 
-1: Manual bootstrap requested. Child requests that manual bootstrap
-   should be used (child does not want automatic bootstrap of the
-   SIG(0) public key).
-   
-2: Key inquiry. Child requests information about current KeyState for
-   specified key.
+Codes 0, 1, and 3 are unassigned. Codes 0 and 1 were used in
+earlier revisions for "Automatic bootstrap requested" and "Manual
+bootstrap requested" respectively, but were removed because
+bootstrap initiation and bootstrap-method discovery are handled
+by other mechanisms specified in
+{{?I-D.ietf-dnsop-delegation-mgmt-via-ddns}} (the self-signed
+DNS UPDATE for initiation, and the SVCB "bootstrap" SvcParamKey
+for method discovery). See {{keystate-registry}} for the
+historical context.
 
 ## KeyStates Set By The UPDATE Receiver (the Parent or Its Agent)
 
-4: SIG(0) key is known and trusted.
- 
-5: SIG(0) key is unknown.
+4 (KEY_TRUSTED): The SIG(0) key is known and trusted.
+KEY-DATA MUST be 0.
 
-6: SIG(0) key is invalid (eg. key data doesn't match algorithm).
+5 (KEY_UNKNOWN): The SIG(0) key is unknown. KEY-DATA MUST be 0.
 
-7: SIG(0) key is refused (eg. algorithm not accepted by policy).
+6 (KEY_INVALID): The SIG(0) key is invalid (e.g. the key data does
+not match the declared algorithm). KEY-DATA MAY carry a
+receiver-defined sub-reason code; if no sub-reason is offered,
+KEY-DATA MUST be 0.
 
-8: SIG(0) key is known but validation has failed.
+7 (KEY_REFUSED): The SIG(0) key is refused (e.g. the algorithm is
+not accepted by policy). KEY-DATA MAY carry a receiver-defined
+sub-reason code; if no sub-reason is offered, KEY-DATA MUST be 0.
 
-9: SIG(0) key is known but not trusted, automatic bootstrapping
-   ongoing.
-   
-10: SIG(0) key is known but not trusted, manual bootstrapping required.
+8 (KEY_VALIDATION_FAILED): The SIG(0) key is known but validation
+has failed. This corresponds to the bootstrap state described in
+{{?I-D.ietf-dnsop-delegation-mgmt-via-ddns}} §"Communication in
+Case of Errors" as *"SIG(0) key is known, but validation
+failed"*. KEY-DATA MUST be 0.
 
-128-255: Reserved for private use.
+9 (KEY_BOOTSTRAP_AUTO): The SIG(0) key is known but not yet
+trusted; automatic bootstrap is in progress. This corresponds to
+the bootstrap state described in
+{{?I-D.ietf-dnsop-delegation-mgmt-via-ddns}} §"Communication in
+Case of Errors" as *"SIG(0) key is known, but not yet trusted"*.
+KEY-DATA MUST be 0.
 
-To ensure that automatic delegation is correctly prepared and
-bootstrapped, the child (or an agent for the child) sends a DNS QUERY
-to the parent UPDATE Receiver with QNAME="child.parent." and
-QTYPE=ANY containing a KeyState option with KeyState-Code=2 and the KeyId of
-the SIG(0) key to inquire state for in the KEY-ID field.
+10 (KEY_BOOTSTRAP_MANUAL): The SIG(0) key is known but not
+trusted; manual bootstrap is required. This corresponds to the
+bootstrap state described in
+{{?I-D.ietf-dnsop-delegation-mgmt-via-ddns}} §"Communication in
+Case of Errors" as *"Automatic bootstrap of SIG(0) keys not
+supported; manual bootstrap required"*. KEY-DATA MUST be 0.
 
-The response should be signed by the SIG(0) key for the UPDATE
-Receiver and contain both the KeyId and the Key State encoded as
-described above.
+128-255: Reserved for Private Use.
+
+To ensure that the SIG(0) bootstrap is correctly prepared,
+the child (or an agent for the child) sends a DNS QUERY to the
+parent UPDATE Receiver with QNAME="child.parent." and QTYPE=ANY
+containing a KeyState option with KEY-STATE=2 (INTENT_INQUIRE_KEY)
+and the KeyId of the SIG(0) key to inquire about in the KEY-ID
+field. See {{?I-D.ietf-dnsop-delegation-mgmt-via-ddns}}
+§"Communication To Inquire State" for the canonical use case.
+
+The response MUST be signed by the SIG(0) key for the UPDATE
+Receiver and MUST contain a KeyState option carrying the KeyId
+and the corresponding KEY-STATE as defined above. The mechanism
+by which the child obtains and validates the UPDATE Receiver's
+SIG(0) public key is specified in
+{{?I-D.ietf-dnsop-delegation-mgmt-via-ddns}} §"Bootstrapping the
+UPDATE Receiver's Key Into the Child".
 
 # Security Considerations
 
@@ -324,41 +353,40 @@ assigned a value of TBD in the "DNS EDNS0 Option Codes (OPT)" registry
    | TBD   | KeyState           | Standard | (This document)    |
 
 
-## A New Registry for EDNS Option KeyState State Codes {#keystate-registry}
+## A New Registry for KeyState Codes {#keystate-registry}
 
-The KeyState option also defines a 8-bit state field, for which IANA is
-requested to create and maintain a new registry entitled "KeyState Codes", used
-by the KeyState option. Initial values for the "KeyState Codes" registry
-are given below; future assignments in the 11-127 range are to be made
-through Specification Required review {{?BCP26}}.
+The KeyState option defines an 8-bit state field, for which IANA is
+requested to create and maintain a new registry entitled "KeyState
+Codes", used by the KeyState option. Initial values for the
+"KeyState Codes" registry are given below; future assignments in
+the 11-127 range are to be made through Specification Required
+review {{?BCP26}}.
 
-| KEY STATE | Mnemonic                           | Reference       |
-|-----------|------------------------------------|-----------------|
-| 0         | REQUEST_AUTO_BOOTSTRAP             | (This document) |
-|-----------|------------------------------------|-----------------|
-| 1         | REQUEST_MANUAL_BOOTSTRAP           | (This document) |
-|-----------|------------------------------------|-----------------|
-| 2         | INQUIRY_KEY                        | (This document) |
-|-----------|------------------------------------|-----------------|
-| 3         | Unassigned                         | (This document) |
-|-----------|------------------------------------|-----------------|
-| 4         | KEY_TRUSTED                        | (This document) |
-|-----------|------------------------------------|-----------------|
-| 5         | KEY_UNKNOWN                        | (This document) |
-|-----------|------------------------------------|-----------------|
-| 6         | KEY_INVALID                        | (This document) |
-|-----------|------------------------------------|-----------------|
-| 7         | KEY_REFUSED                        | (This document) |
-|-----------|------------------------------------|-----------------|
-| 8         | KEY_VALIDATION_FAIL                | (This document) |
-|-----------|------------------------------------|-----------------|
-| 9         | BOOTSTRAP_AUTO_ONGOING             | (This document) |
-|-----------|------------------------------------|-----------------|
-| 10        | BOOTSTRAP_MANUAL_REQUIRED          | (This document) |
-|-----------|------------------------------------|-----------------|
-| 11-127    | Unassigned                         | (This document) |
-|-----------|------------------------------------|-----------------|
-| 128-255   | Private use                        | (This document) |
+| KEY STATE | Mnemonic                  | Set by   | Reference       |
+|-----------|---------------------------|----------|-----------------|
+| 0         | Unassigned                | --       | (This document) |
+| 1         | Unassigned                | --       | (This document) |
+| 2         | INTENT_INQUIRE_KEY        | Sender   | (This document) |
+| 3         | Unassigned                | --       | (This document) |
+| 4         | KEY_TRUSTED               | Receiver | (This document) |
+| 5         | KEY_UNKNOWN               | Receiver | (This document) |
+| 6         | KEY_INVALID               | Receiver | (This document) |
+| 7         | KEY_REFUSED               | Receiver | (This document) |
+| 8         | KEY_VALIDATION_FAILED     | Receiver | (This document) |
+| 9         | KEY_BOOTSTRAP_AUTO        | Receiver | (This document) |
+| 10        | KEY_BOOTSTRAP_MANUAL      | Receiver | (This document) |
+| 11-127    | Unassigned                | --       | (This document) |
+| 128-255   | Private Use               | --       | (This document) |
+
+Code 3 is reserved as a buffer between the sender code range
+(0-2) and the receiver code range (4-10), to record the
+historical context that codes 0 and 1 were used in earlier
+revisions and to leave room for future expansion of either range
+without renumbering. Codes 0 and 1 in particular were used in
+draft-berra-dnsop-keystate-02 for REQUEST_AUTO_BOOTSTRAP and
+REQUEST_MANUAL_BOOTSTRAP respectively; both were removed in -03
+in favor of the bootstrap-initiation mechanism specified in
+{{?I-D.ietf-dnsop-delegation-mgmt-via-ddns}}.
 
 
 -------
