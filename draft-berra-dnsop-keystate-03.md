@@ -4,6 +4,7 @@ abbrev: "KeyState Signaling Via EDNS(0)"
 docname: draft-berra-dnsop-keystate-03
 date: {DATE}
 category: std
+submissiontype: IETF
 
 ipr: trust200902
 area: Internet
@@ -234,16 +235,19 @@ that does not need key-state information for a given message need not
 include it.
 
 The UPDATE Receiver MUST only include a KeyState option when
-responding to a DNS message that contained a KeyState option. I.e. the
-UPDATE Receiver must never assume that the child is able to interpret
+responding to a DNS message that contained a KeyState option; that is,
+the UPDATE Receiver never assumes that the child is able to interpret
 KeyState options. A KeyState option MAY be included in any type of
 response (SERVFAIL, NXDOMAIN, REFUSED, even NOERROR, etc.) to a query
-that includes a KeyState Option.
+that includes a KeyState option.
 
-The KeyState option may always be ignored by the recipient. However, if 
-the recipient does understand the KeyState option and responding with its 
-own corresponding KeyState for the specified key make sense, then it
-is expected to do so.
+A recipient that does not understand the KeyState option ignores it.
+A recipient that does understand it SHOULD respond with the KeyState
+for the specified key (identified by the KEY-ID field), unless local
+policy or operational constraints (for example, rate limiting) prevent
+it. When such a response is sent, it MUST meet the requirements in
+{{keystate-values}} (signed by the UPDATE Receiver's SIG(0) key and
+carrying a KeyState option).
 
 This document includes a set of initial "key state" codepoints but is
 extensible via the IANA registry defined and created in {{keystate-registry}}.
@@ -254,27 +258,49 @@ This document defines a number of initial KEY-STATE codes. The
 mechanism is intended to be extensible and additional KEY-STATE codes
 can be registered in the "KeyState Codes" registry
 (see {{keystate-registry}}). The KEY-STATE code from the "KeyState" EDNS(0)
-option is used to serve as an index into the "KeyState Option
-Codes" registry with the initial values defined below.
+option is used to serve as an index into the "KeyState Codes"
+registry with the initial values defined below.
 
 For KeyState signaling to be used the child includes a KeyState
 option in its query to indicate the ability to interpret a
 KeyState option in the response.
 
+The KEY-STATE code space is divided into three ranges by who sets the
+value and what it conveys: protocol-level responses (0-1, set by the
+UPDATE Receiver), inquiries set by the sender (2-3), and key-state
+reports set by the UPDATE Receiver (4-127). Private Use occupies
+128-255.
+
+## Protocol-Level Responses (Set By The UPDATE Receiver)
+
+These codes report on the KeyState exchange itself rather than on the
+state of any particular key. They are the KeyState equivalents of the
+DNS FORMERR and SERVFAIL conditions.
+
+0 (KEY_REQUEST_MALFORMED): The KeyState request could not be
+understood; for example, it carried an unrecognized or unassigned
+KEY-STATE value (see below), an invalid KEY-DATA value, or a KeyState
+option that could not be parsed. The KEY-ID field MUST echo the KEY-ID
+from the request if it could be parsed, and MUST be 0 otherwise.
+KEY-DATA MUST be 0.
+
+1 (KEY_TEMPORARY_FAILURE): The UPDATE Receiver understood the request
+but is temporarily unable to determine the state of the key. The child
+MAY retry the inquiry later. KEY-DATA MUST be 0.
+
+An UPDATE Receiver that receives a KeyState option whose KEY-STATE
+value it does not recognize, including the unassigned values 3 and
+11-127, MUST treat the request as malformed and respond with code 0
+(KEY_REQUEST_MALFORMED).
+
 ## KeyStates Set By The Sender (the Child)
 
 2: Key inquiry. Child requests information about the current
-   KeyState for the specified key.
+   KeyState for the specified key. KEY-DATA MUST be 0.
 
-Codes 0, 1, and 3 are unassigned. Codes 0 and 1 were used in
-earlier revisions for "Automatic bootstrap requested" and "Manual
-bootstrap requested" respectively, but were removed because
-bootstrap initiation and bootstrap-method discovery are handled
-by other mechanisms specified in
-{{?I-D.ietf-dnsop-delegation-mgmt-via-ddns}} (the self-signed
-DNS UPDATE for initiation, and the SVCB "bootstrap" SvcParamKey
-for method discovery). See {{keystate-registry}} for the
-historical context.
+Code 3 is unassigned. Together with codes 0 and 1, codes 2 and 3
+were used differently in earlier revisions; see {{keystate-registry}}
+for the historical context.
 
 ## KeyStates Set By The UPDATE Receiver (the Parent or Its Agent)
 
@@ -294,21 +320,21 @@ sub-reason code; if no sub-reason is offered, KEY-DATA MUST be 0.
 
 8 (KEY_VALIDATION_FAILED): The SIG(0) key is known but validation
 has failed. This corresponds to the bootstrap state described in
-{{?I-D.ietf-dnsop-delegation-mgmt-via-ddns}} §"Communication in
+{{?I-D.ietf-dnsop-delegation-mgmt-via-ddns}} Section "Communication in
 Case of Errors" as *"SIG(0) key is known, but validation
 failed"*. KEY-DATA MUST be 0.
 
 9 (KEY_BOOTSTRAP_AUTO): The SIG(0) key is known but not yet
 trusted; automatic bootstrap is in progress. This corresponds to
 the bootstrap state described in
-{{?I-D.ietf-dnsop-delegation-mgmt-via-ddns}} §"Communication in
+{{?I-D.ietf-dnsop-delegation-mgmt-via-ddns}} Section "Communication in
 Case of Errors" as *"SIG(0) key is known, but not yet trusted"*.
 KEY-DATA MUST be 0.
 
 10 (KEY_BOOTSTRAP_MANUAL): The SIG(0) key is known but not
 trusted; manual bootstrap is required. This corresponds to the
 bootstrap state described in
-{{?I-D.ietf-dnsop-delegation-mgmt-via-ddns}} §"Communication in
+{{?I-D.ietf-dnsop-delegation-mgmt-via-ddns}} Section "Communication in
 Case of Errors" as *"Automatic bootstrap of SIG(0) keys not
 supported; manual bootstrap required"*. KEY-DATA MUST be 0.
 
@@ -316,18 +342,18 @@ supported; manual bootstrap required"*. KEY-DATA MUST be 0.
 
 To ensure that the SIG(0) bootstrap is correctly prepared,
 the child (or an agent for the child) sends a DNS QUERY to the
-parent UPDATE Receiver with QNAME="child.parent." and QTYPE=ANY
+parent UPDATE Receiver with QNAME="child.parent." and QTYPE=KEY
 containing a KeyState option with KEY-STATE=2 (INTENT_INQUIRE_KEY)
 and the KeyId of the SIG(0) key to inquire about in the KEY-ID
 field. See {{?I-D.ietf-dnsop-delegation-mgmt-via-ddns}}
-§"Communication To Inquire State" for the canonical use case.
+Section "Communication To Inquire State" for the canonical use case.
 
 The response MUST be signed by the SIG(0) key for the UPDATE
 Receiver and MUST contain a KeyState option carrying the KeyId
 and the corresponding KEY-STATE as defined above. The mechanism
 by which the child obtains and validates the UPDATE Receiver's
 SIG(0) public key is specified in
-{{?I-D.ietf-dnsop-delegation-mgmt-via-ddns}} §"Bootstrapping the
+{{?I-D.ietf-dnsop-delegation-mgmt-via-ddns}} Section "Bootstrapping the
 UPDATE Receiver's Key Into the Child".
 
 # Security Considerations
@@ -379,8 +405,8 @@ review {{?BCP26}}.
 
 | KEY STATE | Mnemonic                  | Set by   | Reference       |
 |-----------|---------------------------|----------|-----------------|
-| 0         | Unassigned                | --       | (This document) |
-| 1         | Unassigned                | --       | (This document) |
+| 0         | KEY_REQUEST_MALFORMED     | Receiver | (This document) |
+| 1         | KEY_TEMPORARY_FAILURE     | Receiver | (This document) |
 | 2         | INTENT_INQUIRE_KEY        | Sender   | (This document) |
 | 3         | Unassigned                | --       | (This document) |
 | 4         | KEY_TRUSTED               | Receiver | (This document) |
@@ -393,15 +419,19 @@ review {{?BCP26}}.
 | 11-127    | Unassigned                | --       | (This document) |
 | 128-255   | Private Use               | --       | (This document) |
 
-Code 3 is reserved as a buffer between the sender code range
-(0-2) and the receiver code range (4-10), to record the
-historical context that codes 0 and 1 were used in earlier
-revisions and to leave room for future expansion of either range
-without renumbering. Codes 0 and 1 in particular were used in
-draft-berra-dnsop-keystate-02 for REQUEST_AUTO_BOOTSTRAP and
-REQUEST_MANUAL_BOOTSTRAP respectively; both were removed in -03
-in favor of the bootstrap-initiation mechanism specified in
-{{?I-D.ietf-dnsop-delegation-mgmt-via-ddns}}.
+The code space is grouped as follows: codes 0-1 are protocol-level
+responses set by the UPDATE Receiver (the KeyState equivalents of
+FORMERR and SERVFAIL); codes 2-3 are set by the sender (the child),
+of which only 2 is currently defined; and codes 4-127 are key-state
+reports set by the UPDATE Receiver.
+
+Codes 0 and 1 were used in draft-berra-dnsop-keystate-02 as the
+sender codes REQUEST_AUTO_BOOTSTRAP and REQUEST_MANUAL_BOOTSTRAP.
+Those uses were removed in -03 (bootstrap initiation and
+bootstrap-method discovery are handled by the self-signed DNS UPDATE
+and the SVCB `bootstrap` SvcParamKey specified in
+{{?I-D.ietf-dnsop-delegation-mgmt-via-ddns}}), and the codepoints are
+reassigned here as the protocol-level responses described above.
 
 --- back
 
@@ -415,20 +445,26 @@ in favor of the bootstrap-initiation mechanism specified in
 > sections where the KeyState mechanism is used (state inquiry,
 > re-bootstrapping, mutual authentication).
 
-> Removed sender codes 0 and 1 ("Automatic bootstrap requested" and
-> "Manual bootstrap requested"). Bootstrap initiation and
-> bootstrap-method discovery are handled by other mechanisms (the
+> Removed the former sender codes 0 and 1 ("Automatic bootstrap
+> requested" and "Manual bootstrap requested"). Bootstrap initiation
+> and bootstrap-method discovery are handled by other mechanisms (the
 > self-signed DNS UPDATE and the SVCB "bootstrap" SvcParamKey in
 > {{?I-D.ietf-dnsop-delegation-mgmt-via-ddns}}); KeyState is now used
 > purely for key-state inquiry and reporting.
 
-> Specified the contents of the KEY-DATA field per KeyState code, and
-> documented code 3 as a reserved buffer between the sender and
-> receiver code ranges.
+> Reassigned codes 0 and 1 as protocol-level responses set by the
+> UPDATE Receiver: KEY_REQUEST_MALFORMED (0) and KEY_TEMPORARY_FAILURE
+> (1), the KeyState equivalents of FORMERR and SERVFAIL. The code
+> space is now grouped as 0-1 (protocol-level, receiver-set), 2-3
+> (sender-set, only 2 defined), and 4-127 (key-state reports,
+> receiver-set). Specified that a receiver MUST answer an unrecognized
+> KEY-STATE with KEY_REQUEST_MALFORMED.
+
+> Specified the contents of the KEY-DATA field per KeyState code.
 
 > Reworded the abstract (removed the "mutual awareness" overreach; the
-> mechanism is child-inquires / parent-responds) and the §Use of the
-> KeyState Option text (removed the contradictory "may be included" /
+> mechanism is child-inquires / parent-responds) and the "Use of the
+> KeyState Option" text (removed the contradictory "may be included" /
 > "MUST be present" wording). Added a cross-reference from Security
 > Considerations to the receiver-key bootstrap mechanism in
 > {{?I-D.ietf-dnsop-delegation-mgmt-via-ddns}}.
