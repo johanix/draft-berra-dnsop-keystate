@@ -452,13 +452,18 @@ reassigned here as the protocol-level responses described above.
 > {{?I-D.ietf-dnsop-delegation-mgmt-via-ddns}}); KeyState is now used
 > purely for key-state inquiry and reporting.
 
-> Reassigned codes 0 and 1 as protocol-level responses set by the
-> UPDATE Receiver: KEY_REQUEST_MALFORMED (0) and KEY_TEMPORARY_FAILURE
-> (1), the KeyState equivalents of FORMERR and SERVFAIL. The code
-> space is now grouped as 0-1 (protocol-level, receiver-set), 2-3
-> (sender-set, only 2 defined), and 4-127 (key-state reports,
-> receiver-set). Specified that a receiver MUST answer an unrecognized
-> KEY-STATE with KEY_REQUEST_MALFORMED.
+> Added two protocol-level response codes for reporting on the
+> KeyState exchange itself rather than on a key: KEY_REQUEST_MALFORMED
+> (the equivalent of DNS FORMERR) and KEY_TEMPORARY_FAILURE (SERVFAIL),
+> filling the previous gap where a receiver could not say "I could not
+> understand your request" or "I cannot answer right now". Rather than
+> leave a hole where the removed sender codes 0 and 1 had been, those
+> two now-free codepoints are reused for these responses, giving a
+> clean grouping: 0-1 protocol-level (receiver-set), 2-3 sender-set
+> (only 2 defined), 4-127 key-state reports (receiver-set). This is an
+> incompatible change to codepoints 0 and 1 relative to
+> draft-berra-dnsop-keystate-02. A receiver MUST answer an unrecognized
+> or unassigned KEY-STATE with KEY_REQUEST_MALFORMED.
 
 > Specified the contents of the KEY-DATA field per KeyState code.
 
