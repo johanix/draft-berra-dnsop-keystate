@@ -51,7 +51,7 @@ become aware of any issue with its SIG(0) key in advance, before
 attempting the next operational DNS UPDATE.
 
 TO BE REMOVED: This document is being collaborated on in Github at:
-[https://github.com/johanix/draft-berra-dnsop-opt-keystate](https://github.com/johanix/draft-berra-dnsop-opt-keystate).
+[https://github.com/johanix/draft-berra-dnsop-keystate](https://github.com/johanix/draft-berra-dnsop-keystate).
 The most recent working version of the document, open issues, etc, should all be
 available there.  The authors (gratefully) accept pull requests.
 
@@ -124,21 +124,32 @@ when, and only when, they appear in all capitals, as shown here.
 # Terminology 
 
 SIG(0) 
-: An asymmetric signing algorithm that allows the recipient to only 
-  need to know the public key to verify a signature created by the 
-  sender's private key. 
+: A DNS transaction signature mechanism ({{!RFC2931}}) that uses
+  asymmetric cryptography, allowing the recipient to verify a
+  signature using only the sender's public key.
+
+Child, Parent
+: The child and parent zones on either side of a delegation, as in
+  {{?I-D.ietf-dnsop-delegation-mgmt-via-ddns}}.
+
+UPDATE Receiver
+: The entity (operated by the parent, or a registrar/agent acting on
+  its behalf) that receives and processes DNS UPDATE messages for the
+  delegation, as defined in {{?I-D.ietf-dnsop-delegation-mgmt-via-ddns}}.
+
+Key state
+: The condition of a particular SIG(0) key as known to the UPDATE
+  Receiver (for example, unknown, known, or trusted), signaled by the
+  KeyState option defined in this document. The defined values are
+  listed in {{keystate-values}}.
 
 # Comparison to Extended DNS Errors {{!RFC8914}} 
 
-EDE (Extended DNS Errors) specify a mechanism by which a receiver of a 
-DNS message gains the ability to provide more information about the 
-reason for a negative response. EDE data travels in an OPT record in 
-the response and consist of an EDE code and, optionally, an EDE "Extra 
-Text". It is possible to return EDE data with all types of DNS 
-messages, including QUERY, NOTIFY and UPDATE. 
-
-However, there are three limitations to EDE that make it insufficient 
-for communicating state between two parties: 
+EDE (Extended DNS Errors) lets the receiver of a DNS message provide
+more information about the reason for a negative response, carried in
+an OPT record as an EDE code and an optional human-readable "Extra
+Text". Three limitations make EDE insufficient for communicating key
+state between two parties: 
 
 1. An EDE must only be present in a response, not in the originating message. 
 
@@ -150,10 +161,9 @@ for communicating state between two parties:
    not automated parsing. To communicate state between two parties 
    this requirement is too strict. 
 
-These limitations are not a problem, as EDE serves a different
-purpose. But it is clear that for use cases like the above examples,
-EDE is not the right mechanism and another mechanism is needed. Hence
-the present proposal.
+These are not flaws in EDE, which serves a different purpose; they
+simply mean that signaling key state between child and parent needs a
+dedicated mechanism, which this document provides.
 
 # KeyState EDNS(0) Option Format 
 
@@ -187,7 +197,10 @@ OPTION-LENGTH:
     2 octets / 16 bits (defined in {{!RFC6891}}) contains the length of 
     the payload (everything after OPTION-LENGTH) in octets and should 
     be 4 plus the length of the EXTRA-TEXT field (which may be zero 
-    octets long). 
+    octets long). For example, for an option with no extra text
+    OPTION-LENGTH is 4 (KEY-ID + KEY-STATE + KEY-DATA = 2 + 1 + 1
+    octets); for an option carrying 12 octets of extra text
+    OPTION-LENGTH is 16.
 
 KEY-ID:
     16 bits. The KeyID of the SIG(0) key that the KeyState inquiry is
@@ -321,7 +334,8 @@ UPDATE Receiver's Key Into the Child".
 
 Key state signals in OPT queries and answers are unauthenticated unless the
 transaction carrying the state signal is secured via mechanisms such as
-{{!RFC2845}}, {{!RFC2931}}, {{!RFC8094}} or {{!RFC8484}}. Unauthenticated
+{{!RFC8945}}, {{!RFC2931}}, {{!RFC7858}}, {{!RFC9250}}, {{!RFC8484}} or
+{{!RFC8094}}. Unauthenticated
 information MUST NOT be trusted as the state signals influence the DNS
 protocol processing. For instance, an attacker might cause a denial-of-service
 by forging a response claiming that the victim's key is invalid, thereby
@@ -338,7 +352,8 @@ via a physical meeting.
 
 Lastly, SIG(0) transaction signatures are vulnerable to replay attacks, which
 could allow an attacker to disrupt the synchronization. Secure transport
-alternatives exist in {{!RFC8094}} and {{!RFC8484}}.
+alternatives exist in {{!RFC7858}}, {{!RFC9250}}, {{!RFC8484}} and
+{{!RFC8094}}.
 
 # IANA Considerations
 
@@ -387,9 +402,6 @@ draft-berra-dnsop-keystate-02 for REQUEST_AUTO_BOOTSTRAP and
 REQUEST_MANUAL_BOOTSTRAP respectively; both were removed in -03
 in favor of the bootstrap-initiation mechanism specified in
 {{?I-D.ietf-dnsop-delegation-mgmt-via-ddns}}.
-
-
--------
 
 --- back
 
